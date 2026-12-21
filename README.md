@@ -227,6 +227,103 @@ Try these in order, lightest first.
 4. The firmware no longer boots. Use rescue mode, as under
    [Flash it through rescue mode](#flash-it-through-rescue-mode).
 
+## b43-next variant (experimental)
+
+This section and the files it names are the b43-next variant, added on the
+`b43-next` branch of a fork. The rest of the port is unchanged.
+
+The variant builds a second image from the same commit. In it the open
+[b43-next](https://github.com/aleferri/b43-next) driver, its b67 part, drives
+both radios instead of brcmfmac. It does not run Broadcom's closed radio
+firmware. It loads only the microcode, which the build cuts from the BCM4366c0
+firmware in linux-firmware. The driver is experimental: use this image to test
+it, not for a network you depend on.
+
+The variant is `openwrt/patches/0050-b43-next-add-new-package.patch` (the
+package `kmod-b43-next`), the seed `openwrt/config/rt-ac86u-b43-next.seed` and
+the workflow `Firmware b43-next`. brcmfmac stays in the image, but binds no
+radio while `/etc/config/b43-next` lists it.
+
+### Get the image
+
+The workflow `Firmware b43-next` runs on every push to `b43-next` and by hand.
+Its artifact `rt-ac86u-b43-next-firmware` holds
+`openwrt-b43-next-bcm4908-generic-asus_rt-ac86u-squashfs.bin`, its package list
+and `SHA256SUMS`. The artifact `rt-ac86u-firmware` holds the default image of
+the same commit. These images are not signed and are not releases. To build
+the image yourself:
+
+```bash
+nix run .#openwrt-build -- rt-ac86u-b43-next
+```
+
+### Before you flash
+
+1. Make a full flash backup: every partition in `/proc/mtd`, kept off the
+   router. From the ASUS firmware use `nanddump`, from OpenWrt `cat /dev/mtdN`.
+   `cferom` holds the bootloader and the base MAC address. `data` holds the
+   radio calibration and the radios' MAC addresses.
+2. Keep a way back ready: a default image (a release, or the artifact of the
+   same run) and rescue mode.
+
+### Flash it
+
+Flash through rescue mode, as under
+[Flash it through rescue mode](#flash-it-through-rescue-mode), or with
+`sysupgrade` from a running image of this port, as under
+[Updating](#updating). When you switch between the default image and this one,
+do not keep the settings:
+
+```bash
+ssh root@192.168.1.1 sysupgrade -n /tmp/firmware.bin
+```
+
+brcmfmac names a radio by its PCI device, b43-next by a device below it, so a
+kept radio section matches no radio. After a switch between the two images or
+drivers, power the router off and on. A radio that b43-next used can leave
+brcmfmac unable to start after a soft reboot.
+
+### First boot
+
+No Wi-Fi network is on. `/etc/config/wireless` has `radio0` (2.4 GHz, path
+ending in `0000:01:00.0/bcmn0:1`) and `radio1` (5 GHz, path ending in
+`0001:01:00.0/bcmn1:1`), each with one disabled network. Set the country, the
+channel, the SSID and the key, then enable the network. Each radio takes its
+MAC address and calibration from the router's own `data` partition, as with
+brcmfmac.
+
+If `uci show wireless` shows a radio path without `bcmn`, or two radios with
+the same path, make the file again and set it up again:
+
+```bash
+ssh root@192.168.1.1 'rm /etc/config/wireless && wifi config'
+```
+
+To give a radio back to brcmfmac without a flash, remove its line from
+`/etc/config/b43-next`, make the wireless file again, then power the router
+off and on.
+
+### Known issues
+
+- Downlink TCP has retransmits, and rarely a transmit stall of 20 s or more.
+  The cause is not found.
+- 5 GHz channels 149 to 165 work at 20 MHz only.
+- No radar detection: no access point on channels 52 to 144.
+- A soft reboot with b43-next has not been tested on this router. Only cold
+  boots have.
+- The Wi-Fi LEDs stay off: their triggers belong to brcmfmac.
+- `port-update` does not update this image, because it is no published
+  release. Leave it off.
+
+### What to report
+
+Open an issue with: the image file name and its SHA256, what you did and
+what happened, band, channel and width, the client device, and the output of
+`apk list --installed | grep b43-next`, `iw dev`, `iw phy` and
+`logread | grep -e bcmn -e b67 -e b43`. Say whether the default image does
+the same. Copy crash records from `/sys/fs/pstore` if there are any. Remove MAC
+addresses, SSIDs and keys first.
+
 ## More
 
 - [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md): the unit, the known limits
