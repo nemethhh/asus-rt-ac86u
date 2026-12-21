@@ -141,10 +141,15 @@ jobs:
       - name: Sign the image and publish it as a release
         env:
           SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+          FORK: ${{ github.event.repository.fork }}
         run: |
           tag="build-${COMMIT:0:12}"
           if gh release view "$tag" --repo "$REPO" >/dev/null 2>&1; then
             echo "$tag is already published"
+            exit 0
+          fi
+          if [ -z "$SIGNING_KEY" ] && [ "$FORK" = true ]; then
+            echo "::notice::this fork has no RELEASE_SIGNING_KEY, so it publishes no release"
             exit 0
           fi
           if [ -z "$SIGNING_KEY" ]; then
