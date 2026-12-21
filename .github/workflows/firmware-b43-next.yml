@@ -1,0 +1,84 @@
+# The b43-next variant: the image with the b43-next driver for the radios, and
+# the default image of the same commit, kept as artifacts of the run. No
+# release: these images are for testers, and a fork has no release key.
+name: Firmware b43-next
+on:
+  push:
+    branches: [b43-next]
+    paths:
+      - flake.lock
+      - openwrt/**
+      - .github/workflows/firmware-b43-next.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: firmware-b43-next-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [rt-ac86u, rt-ac86u-b43-next]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: DeterminateSystems/determinate-nix-action@4b040423529d49b1a19ba918742e0aa9aa95031a # v3.24.3
+        with:
+          extra-conf: lazy-trees = false
+
+      - name: Reclaim the runner disk the OpenWrt build needs
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+            /opt/hostedtoolcache/CodeQL /usr/local/.ghcup
+          df -h /
+
+      - name: Allow unprivileged user namespaces, which the build environment needs
+        run: |
+          for knob in kernel.apparmor_restrict_unprivileged_userns kernel.apparmor_restrict_unprivileged_unconfined; do
+            f="/proc/sys/${knob//.//}"
+            [ -e "$f" ] || continue
+            sudo sysctl -w "$knob=0"
+          done
+          unshare --user --map-root-user true || {
+            echo "::error::this runner refuses an unprivileged user namespace, so the OpenWrt build environment cannot start"
+            exit 1
+          }
+
+      - name: Build the image from the pinned OpenWrt, feeds and patch series
+        shell: bash
+        timeout-minutes: 330
+        env:
+          SEED: ${{ matrix.seed }}
+        run: nix run .#openwrt-build -- "$SEED" 2>&1 | tee "$RUNNER_TEMP/log-$SEED.log"
+
+      - name: Report the disk the build used
+        if: always()
+        run: df -h /
+
+      - name: Collect the image and its package list with their checksums
+        run: |
+          mkdir "$RUNNER_TEMP/firmware"
+          cp .devshell/openwrt/bin/targets/bcm4908/generic/*asus_rt-ac86u*.bin "$RUNNER_TEMP/firmware/"
+          cp .devshell/openwrt/bin/targets/bcm4908/generic/*asus_rt-ac86u.manifest "$RUNNER_TEMP/firmware/"
+          cd "$RUNNER_TEMP/firmware"
+          sha256sum -- *.bin *.manifest > SHA256SUMS
+          cat SHA256SUMS
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ${{ matrix.seed }}-firmware
+          path: ${{ runner.temp }}/firmware
+          if-no-files-found: error
+
+      - name: Keep the build log for the report
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: log-${{ matrix.seed }}
+          path: ${{ runner.temp }}/log-${{ matrix.seed }}.log
