@@ -128,6 +128,18 @@
             seriesApplied "openwrt-series-applies" inputs.openwrt
               ./openwrt/patches;
 
+          checks.openwrt-b43-next-seed = pkgs.runCommand "openwrt-b43-next-seed" { } ''
+            sort ${./openwrt/config/rt-ac86u.seed} > default
+            sort ${./openwrt/config/rt-ac86u-b43-next.seed} > variant
+            comm -23 default variant > missing
+            if [ -s missing ]; then
+              echo "rt-ac86u-b43-next.seed lacks these lines of rt-ac86u.seed, so the b43-next image would lack them:"
+              cat missing
+              exit 1
+            fi
+            touch "$out"
+          '';
+
           checks.openwrt-apply-series-fixtures =
             let
               fixtures = ./tests/fixtures/apply-series;
