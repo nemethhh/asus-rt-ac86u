@@ -242,7 +242,9 @@ it, not for a network you depend on.
 The variant is `openwrt/patches/0050-b43-next-add-new-package.patch` (the
 package `kmod-b43-next`), the seed `openwrt/config/rt-ac86u-b43-next.seed` and
 the workflow `Firmware b43-next`. brcmfmac stays in the image, but binds no
-radio while `/etc/config/b43-next` lists it.
+radio while `/etc/config/b43-next` lists it. The driver source is the branch
+`b67-dev` of [nemethhh/b43-next](https://github.com/nemethhh/b43-next/tree/b67-dev),
+at the commit that the patch names.
 
 ### Get the image
 
@@ -305,9 +307,14 @@ off and on.
 
 ### Known issues
 
-- Downlink TCP has retransmits, and rarely a transmit stall of 20 s or more.
-  The cause is not found.
-- 5 GHz channels 149 to 165 work at 20 MHz only.
+- This version of the driver was tested under load on an Aruba AP-344, which has
+  the same radio chip. It has not run on an RT-AC86U yet.
+- Downlink TCP has retransmits. The cause is not found.
+- An earlier version rarely had a transmit stall of 20 s or more. The cause is
+  not found, but the driver now restarts the chip after 10 s of a stall.
+- With `wpa_ptk_rekey` (off by default) a client under load can get no data for
+  about 15 s after a new key.
+- 5 GHz channels 149 to 161 work at up to 80 MHz, channel 165 at 20 MHz only.
 - No radar detection: no access point on channels 52 to 144.
 - A soft reboot with b43-next has not been tested on this router. Only cold
   boots have.
