@@ -4,9 +4,10 @@ Subject: [PATCH] b43-next: add new package
 b43-next is an experimental SoftMAC driver for Broadcom Wi-Fi chips. Its
 b67-next part drives the BCM4366c0 radios of the ASUS RT-AC86U.
 
-The source is nemethhh/b43-next at 5940fd6: upstream aleferri/b43-next
-(branch bcm4366c0, a7ca870) with its open pull requests #145 and #150 to
-#154, and a gpiochip for the GPIOs of the chip. The microcode comes from
+The source is nemethhh/b43-next at 388278b, the branch b67-dev: upstream
+aleferri/b43-next (branch bcm4366c0, a7ca870) with its pull requests #145
+and #150 to #154, a gpiochip for the GPIOs of the chip, and fixes for speed
+and stability under load that are not upstream yet. The microcode comes from
 brcmfmac4366c-pcie.bin of linux-firmware 20261124. b67-fwcutter.py of the
 source cuts it out and checks its MD5.
 
@@ -36,9 +37,9 @@ index 0000000..1c0f7e6
 +
 +PKG_SOURCE_PROTO:=git
 +PKG_SOURCE_URL:=https://github.com/nemethhh/b43-next.git
-+PKG_SOURCE_DATE:=2026-12-21
-+PKG_SOURCE_VERSION:=5940fd6f2c632e855d26ca2653e081414738c3b8
-+PKG_MIRROR_HASH:=b47f7e802b0487e5e4c3a13ea4928cdda4ded7c686d2bd8f94126f999d013956
++PKG_SOURCE_DATE:=2026-12-23
++PKG_SOURCE_VERSION:=388278b95665456ec4171d24dd6730289acb4e38
++PKG_MIRROR_HASH:=6537841fd558f284538ff2f2460e7eca871a2067a4b8e7bdca04d4fb5179481e
 +
 +PKG_LICENSE:=GPL-2.0-only
 +PKG_LICENSE_FILES:=LICENSE
